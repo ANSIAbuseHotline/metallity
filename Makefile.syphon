@@ -1,0 +1,39 @@
+include Makefile
+
+SYPHON_FRAMEWORK ?= /Applications/OBS.app/Contents/Frameworks/Syphon.framework
+CODESIGN ?= codesign
+DITTO ?= ditto
+NM ?= nm
+SIPS ?= sips
+ICONUTIL ?= iconutil
+SYPHON_ICON_PNG ?= Termhost-Syphon-Icon.png
+SYPHON_ICON := Termhost-Syphon.icns
+SYPHON_APP := Termhost Syphon.app
+BUNDLED_FRAMEWORK := $(SYPHON_APP)/Contents/Frameworks/Syphon.framework
+
+.PHONY: syphon-app
+syphon-app: termhost Termhost-Syphon-Info.plist $(SYPHON_ICON)
+	@test -f "$(SYPHON_FRAMEWORK)/Syphon" || { printf '%s\n' 'Syphon.framework missing. Set SYPHON_FRAMEWORK to its path.' >&2; exit 1; }
+	@$(NM) -gU "$(SYPHON_FRAMEWORK)/Syphon" | grep -Fq 'OBJC_CLASS_$$_SyphonMetalServer' || { printf '%s\n' 'This Syphon.framework has no Metal server.' >&2; exit 1; }
+	mkdir -p "$(SYPHON_APP)/Contents/MacOS" "$(SYPHON_APP)/Contents/Frameworks" "$(SYPHON_APP)/Contents/Resources"
+	install -m 644 Termhost-Syphon-Info.plist "$(SYPHON_APP)/Contents/Info.plist"
+	install -m 755 termhost "$(SYPHON_APP)/Contents/MacOS/termhost"
+	install -m 644 "$(SYPHON_ICON)" "$(SYPHON_APP)/Contents/Resources/$(SYPHON_ICON)"
+	$(DITTO) "$(SYPHON_FRAMEWORK)" "$(BUNDLED_FRAMEWORK)"
+	$(CODESIGN) --force --sign - "$(BUNDLED_FRAMEWORK)"
+	$(CODESIGN) --force --sign - "$(SYPHON_APP)"
+	$(CODESIGN) --verify --deep --strict "$(SYPHON_APP)"
+
+$(SYPHON_ICON): $(SYPHON_ICON_PNG) Makefile.syphon
+	@set -eu; \
+		tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/termhost-icon.XXXXXX"); \
+		trap 'rm -rf "$$tmp"' EXIT; \
+		iconset="$$tmp/Termhost-Syphon.iconset"; \
+		mkdir "$$iconset"; \
+		for size in 16 32 128 256 512; do \
+			retina=$$((2 * size)); \
+			$(SIPS) -z "$$size" "$$size" "$<" --out "$$iconset/icon_$${size}x$${size}.png" >/dev/null; \
+			$(SIPS) -z "$$retina" "$$retina" "$<" --out "$$iconset/icon_$${size}x$${size}@2x.png" >/dev/null; \
+		done; \
+		$(ICONUTIL) -c icns -o "$$tmp/$(SYPHON_ICON)" "$$iconset"; \
+		mv "$$tmp/$(SYPHON_ICON)" "$@"

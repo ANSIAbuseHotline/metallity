@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>defaultApplets</key>
+	<array>
+		<string>pixelglyph</string>
+		<string>pixelwake</string>
+		<string>pixelsearch</string>
+		<string>rc2</string>
+	</array>
+	<key>applets</key>
+	<dict>
+		<key>pixelsearch</key>
+		<dict>
+			<key>environment</key>
+			<dict>
+				<key>PIXELWAKE_EXIT_ON_COMPLETE</key>
+				<string>1</string>
+			</dict>
+			<key>reservedFlags</key>
+			<array>
+				<string>--keyword</string>
+			</array>
+			<key>promptInput</key>
+			<dict>
+				<key>prompt</key>
+				<string>pixelsearch&gt; </string>
+				<key>termsSetting</key>
+				<string>stockTerms</string>
+				<key>label</key>
+				<string>Stock image search terms</string>
+				<key>editorHint</key>
+				<string>Comma-separated keywords or phrases</string>
+				<key>defaultTerms</key>
+				<string>architecture, fractal geometry, astronomy, microscopy, sculpture, botanical illustration, abstract art, ocean, mountains</string>
+				<key>fallbackTerms</key>
+				<array>
+					<string>aesthetics</string>
+					<string>symmetry</string>
+					<string>golden ratio</string>
+					<string>chiaroscuro</string>
+					<string>renaissance</string>
+					<string>baroque</string>
+					<string>romanticism</string>
+					<string>impressionism</string>
+					<string>surrealism</string>
+					<string>cubism</string>
+					<string>fresco</string>
+					<string>marble sculpture</string>
+					<string>mosaic</string>
+					<string>cathedral</string>
+					<string>Byzantine art</string>
+					<string>Michelangelo</string>
+					<string>Caravaggio</string>
+					<string>Botticelli</string>
+					<string>Leonardo da Vinci</string>
+					<string>Vermeer</string>
+					<string>Hokusai</string>
+					<string>fractal geometry</string>
+					<string>nebula</string>
+					<string>supernova</string>
+					<string>black hole</string>
+					<string>quantum mechanics</string>
+					<string>particle accelerator</string>
+					<string>electron microscopy</string>
+					<string>crystallography</string>
+					<string>DNA</string>
+					<string>neural networks</string>
+					<string>robotics</string>
+					<string>cybernetics</string>
+					<string>semiconductor</string>
+					<string>integrated circuit</string>
+					<string>oscilloscope</string>
+					<string>holography</string>
+					<string>satellite</string>
+					<string>space telescope</string>
+					<string>Fibonacci spiral</string>
+					<string>sacred geometry</string>
+					<string>tessellation</string>
+					<string>astrolabe</string>
+					<string>Great Pyramid of Giza</string>
+					<string>Hanging Gardens of Babylon</string>
+					<string>Statue of Zeus at Olympia</string>
+					<string>Temple of Artemis</string>
+					<string>Mausoleum at Halicarnassus</string>
+					<string>Colossus of Rhodes</string>
+					<string>Lighthouse of Alexandria</string>
+				</array>
+				<key>largePanePreference</key>
+				<dict>
+					<key>executable</key>
+					<string>pixelglyph</string>
+					<key>term</key>
+					<string>sushi</string>
+					<key>oneIn</key>
+					<integer>4</integer>
+				</dict>
+			</dict>
+			<key>legacyParameters</key>
+			<dict>
+				<key>brush</key>
+				<string>brushPreset</string>
+				<key>palette</key>
+				<string>imagePreset</string>
+				<key>maxruntime</key>
+				<string>runtime</string>
+			</dict>
+			<key>legacyRange</key>
+			<dict>
+				<key>enabled</key>
+				<string>randomRuntime</string>
+				<key>lower</key>
+				<string>runtimeMin</string>
+				<key>upper</key>
+				<string>runtimeMax</string>
+			</dict>
+		</dict>
+		<key>pixelwake</key>
+		<dict>
+			<key>legacyParameters</key>
+			<dict>
+				<key>brush</key>
+				<string>brushPreset</string>
+				<key>palette</key>
+				<string>imagePreset</string>
+				<key>maxruntime</key>
+				<string>runtime</string>
+			</dict>
+			<key>legacyRange</key>
+			<dict>
+				<key>enabled</key>
+				<string>randomRuntime</string>
+				<key>lower</key>
+				<string>runtimeMin</string>
+				<key>upper</key>
+				<string>runtimeMax</string>
+			</dict>
+		</dict>
+	</dict>
+	<key>migrations</key>
+	<array>
+		<dict>
+			<key>fromExecutable</key>
+			<string>pixelwake</string>
+			<key>fromRole</key>
+			<string>artwork</string>
+			<key>enabledSetting</key>
+			<string>stock</string>
+			<key>removeFromOriginal</key>
+			<array>
+				<string>stock</string>
+				<string>stockTerms</string>
+			</array>
+			<key>removeFromNew</key>
+			<array>
+				<string>stock</string>
+				<string>role</string>
+				<string>image</string>
+				<string>folder</string>
+			</array>
+			<key>toExecutable</key>
+			<string>pixelsearch</string>
+			<key>runtimeSetting</key>
+			<string>managedSearchRuntime</string>
+		</dict>
+	</array>
+</dict>
+</plist>
