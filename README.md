@@ -1,6 +1,6 @@
 # Metallity
 
-Metallity (formerly Termhost) is a native macOS compositor for live
+Metallity is a native macOS compositor for live
 terminal visuals. Run terminal applets in independent panes, adjust
 their live parameters, and send the result to OBS over Syphon.
 
