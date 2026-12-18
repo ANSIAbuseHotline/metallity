@@ -1,5 +1,10 @@
 # Changelog
 
+## Community Version 10.7
+
+- Updated the application version to 10.7. This release is credited to Cronje Madstax.
+- UI optimisations remain pending.
+
 ## Community Version 10.6
 
 ### Author’s note

@@ -191,7 +191,7 @@ static double soundValue(double base,double peak,double level,double last,double
 
 static NSString *communityRelease(void) {
  NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
- return [@"Community Version " stringByAppendingString:version.length?version:@"10.6"];
+ return [@"Community Version " stringByAppendingString:version.length?version:@"10.7"];
 }
 
 @interface MetallityAboutPanel : NSPanel
