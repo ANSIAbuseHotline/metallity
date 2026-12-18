@@ -8,7 +8,7 @@ SIPS ?= sips
 ICONUTIL ?= iconutil
 SYPHON_ICON_PNG ?= Termhost-Syphon-Icon.png
 SYPHON_ICON := Termhost-Syphon.icns
-SYPHON_APP := Termhost Syphon.app
+SYPHON_APP := Metallity.app
 BUNDLED_FRAMEWORK := $(SYPHON_APP)/Contents/Frameworks/Syphon.framework
 
 .PHONY: syphon-app

@@ -112,7 +112,7 @@ static NSDictionary *readOption(NSString *path,NSString *name,NSString *control,
     return result;
 }
 
-static NSArray *discoverOptions(NSString *path)
+static NSArray *discoverOptions(NSString *path, NSMutableDictionary *versions)
 {
     double deadline=helpMonotonicTime()+2.25;
     NSString *help=runHelp(path,nil,deadline);
@@ -132,6 +132,7 @@ static NSArray *discoverOptions(NSString *path)
     }
 
     NSMutableArray *options=[NSMutableArray new];
+    BOOL reportsVersion=NO;
     NSMutableSet *seen=[NSMutableSet new];
     NSArray *controls=@[@"SLIDER",@"ANSISELECT",@"DROPDOWN",@"CHECKBOX",@"FILES"];
     for(NSUInteger i=first;i<lines.count;i++){
@@ -141,6 +142,10 @@ static NSArray *discoverOptions(NSString *path)
             continue;
         }
         NSString *name=fields[0],*control=[fields[1] uppercaseString];
+        if([name isEqual:@"version"]){
+            if(hasHeading && [control isEqual:@"READONLY"])reportsVersion=YES;
+            continue;
+        }
         if(![controls containsObject:control]||[seen containsObject:name])continue;
         [seen addObject:name];
         if(seen.count>16)break;
@@ -158,6 +163,15 @@ static NSArray *discoverOptions(NSString *path)
             option=withRange;
         }
         [options addObject:option];
+    }
+    // Optional metadata must never consume a control slot or delay control discovery.
+    if(reportsVersion){
+        NSString *value=trim(runHelp(path,@"--version",deadline));
+        NSCharacterSet *invalid=[[NSCharacterSet characterSetWithCharactersInString:
+            @"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-+"] invertedSet];
+        if(value.length && value.length<=32 && [value rangeOfCharacterFromSet:invalid].location==NSNotFound
+           && [value rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].location!=NSNotFound)
+            versions[path]=value;
     }
     return options;
 }
@@ -185,7 +199,7 @@ static void waitForParameters(dispatch_semaphore_t done,NSWindow *owner)
                 panel=[[NSPanel alloc]initWithContentRect:NSMakeRect(0,0,304,78)
                                                  styleMask:NSWindowStyleMaskTitled
                                                    backing:NSBackingStoreBuffered defer:NO];
-                panel.title=@"Termhost";
+                panel.title=@"Metallity";
                 panel.releasedWhenClosed=NO;
                 if(owner.styleMask&NSWindowStyleMaskFullScreen)
                     panel.collectionBehavior=NSWindowCollectionBehaviorFullScreenAuxiliary;
@@ -238,6 +252,15 @@ static void waitForParameters(dispatch_semaphore_t done,NSWindow *owner)
     return self;
 }
 
+-(NSString *)versionForPath:(NSString *)path
+{
+    if(!path)return nil;
+    NSDictionary *entry=_cache[path];
+    if(![entry[@"signature"] isEqual:signature(path)])return nil;
+    id value=entry[@"toyVersion"];
+    return [value isKindOfClass:NSString.class]?value:nil;
+}
+
 -(NSDictionary<NSString *,NSArray<NSDictionary *> *> *)parametersForPaths:(NSArray<NSString *> *)paths
                                                                     window:(NSWindow *)window
 {
@@ -247,18 +270,19 @@ static void waitForParameters(dispatch_semaphore_t done,NSWindow *owner)
         NSString *current=signature(path);
         if(!current)continue;
         NSDictionary *entry=_cache[path];
-        if([entry[@"signature"] isEqual:current]&&[entry[@"options"] isKindOfClass:NSArray.class])
+        if(entry[@"toyVersion"]&&[entry[@"signature"] isEqual:current]&&[entry[@"options"] isKindOfClass:NSArray.class])
             results[path]=entry[@"options"];
         else if(![_attempts[path] isEqual:current])pending[path]=current;
     }
     if(!pending.count)return results;
 
+    NSMutableDictionary *versions=[NSMutableDictionary new];
     NSMutableDictionary *discovered=[NSMutableDictionary new];
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
         for(NSString *path in pending){
             @autoreleasepool {
-                NSArray *options=discoverOptions(path);
+                NSArray *options=discoverOptions(path,versions);
                 if(options&&[signature(path) isEqual:pending[path]])discovered[path]=options;
             }
         }
@@ -267,7 +291,7 @@ static void waitForParameters(dispatch_semaphore_t done,NSWindow *owner)
     waitForParameters(done,window);
     [_attempts addEntriesFromDictionary:pending];
     for(NSString *path in discovered)
-        _cache[path]=@{@"signature":pending[path],@"options":discovered[path]};
+        _cache[path]=@{@"signature":pending[path],@"options":discovered[path],@"toyVersion":versions[path]?:@""};
     if(discovered.count){
         [results addEntriesFromDictionary:discovered];
         NSFileManager *files=NSFileManager.defaultManager;

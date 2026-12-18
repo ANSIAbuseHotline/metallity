@@ -41,7 +41,9 @@ static int spawnHelp(const char *binary,const char *option,int readEnd,int write
     if(!error)error=posix_spawn_file_actions_adddup2(&actions,writeEnd,STDOUT_FILENO);
     if(!error)error=posix_spawn_file_actions_addclose(&actions,readEnd);
     if(!error)error=posix_spawn_file_actions_addclose(&actions,writeEnd);
-    char *args[]={(char *)binary,"--help",(char *)option,NULL};
+    // A version request runs independently of the normal --help NAME query.
+    int version=option && strcmp(option,"--version")==0;
+    char *args[]={(char *)binary,version?"--version":"--help",version?NULL:(char *)option,NULL};
     if(!error)error=posix_spawn(pid,binary,&actions,&attributes,args,environ);
     posix_spawnattr_destroy(&attributes);
     posix_spawn_file_actions_destroy(&actions);

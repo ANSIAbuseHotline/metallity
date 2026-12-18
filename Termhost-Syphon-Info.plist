@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Termhost Syphon</string>
+	<string>Metallity</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Termhost applets such as MSGEQ7 use your selected audio input to display a live spectrum.</string>
+	<string>Metallity applets such as MSGEQ7 use your selected audio input to display a live spectrum.</string>
 	<key>CFBundleExecutable</key>
 	<string>termhost</string>
 	<key>CFBundleIdentifier</key>
@@ -15,14 +15,14 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Termhost Syphon</string>
+	<string>Metallity</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>TermhostSyphonDefault</key>
 	<true/>
 	<key>CFBundleShortVersionString</key>
-	<string>2.10.4</string>
+	<string>10.6</string>
 	<key>CFBundleVersion</key>
-	<string>2.10.4</string>
+	<string>10.6</string>
 </dict>
 </plist>

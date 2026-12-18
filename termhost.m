@@ -189,7 +189,90 @@ static double soundValue(double base,double peak,double level,double last,double
 
 @class TileEditor, AppletTimelineState, AppletTimelineView, ParameterControl;
 
+static NSString *communityRelease(void) {
+ NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+ return [@"Community Version " stringByAppendingString:version.length?version:@"10.6"];
+}
+
+@interface MetallityAboutPanel : NSPanel
+@end
+
+@implementation MetallityAboutPanel
+-(BOOL)worksWhenModal { return YES; }
+
+-(void)addLine:(NSString *)text y:(CGFloat)y font:(NSFont *)font color:(NSColor *)color {
+ NSTextField *line=[NSTextField labelWithString:text];
+ line.font=font;
+ line.textColor=color;
+ line.alignment=NSTextAlignmentCenter;
+ line.frame=NSMakeRect(12,y,416,ceil(line.fittingSize.height)+2);
+ [self.contentView addSubview:line];
+}
+
+-(void)addLinks:(NSArray<NSArray<NSString *> *> *)links y:(CGFloat)y {
+ NSMutableArray<NSButton *> *buttons=[NSMutableArray new];
+ CGFloat width=0;
+ for(NSArray<NSString *> *pair in links){
+  NSButton *link=[NSButton buttonWithTitle:pair[0] target:self action:@selector(openLink:)];
+  link.bordered=NO;
+  link.toolTip=pair[1];
+  link.attributedTitle=[[NSAttributedString alloc]initWithString:pair[0] attributes:@{
+   NSFontAttributeName:[NSFont systemFontOfSize:13 weight:NSFontWeightMedium],
+   NSForegroundColorAttributeName:NSColor.linkColor,
+   NSUnderlineStyleAttributeName:@(NSUnderlineStyleSingle)}];
+  CGFloat w=ceil(link.attributedTitle.size.width)+12;
+  link.frame=NSMakeRect(0,y,w,24);
+  [buttons addObject:link];
+  width+=w;
+ }
+ CGFloat gap=12;
+ CGFloat x=floor((NSWidth(self.contentView.bounds)-width-gap*(buttons.count-1))/2);
+ for(NSButton *button in buttons){
+  [button setFrameOrigin:NSMakePoint(x,y)];
+  [self.contentView addSubview:button];
+  x+=NSWidth(button.frame)+gap;
+ }
+}
+
+-(void)openLink:(NSButton *)button {
+ NSURL *url=[NSURL URLWithString:button.toolTip];
+ if(url)[NSWorkspace.sharedWorkspace openURL:url];
+}
+
+-(instancetype)init {
+ self=[super initWithContentRect:NSMakeRect(0,0,440,388)
+                       styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable
+                         backing:NSBackingStoreBuffered defer:NO];
+ if(!self)return nil;
+ self.title=@"About Metallity";
+ self.releasedWhenClosed=NO;
+ self.floatingPanel=YES;
+ self.collectionBehavior=NSWindowCollectionBehaviorFullScreenAuxiliary;
+ NSImageView *icon=[[NSImageView alloc]initWithFrame:NSMakeRect(160,252,120,120)];
+ icon.image=NSApp.applicationIconImage;
+ icon.imageScaling=NSImageScaleProportionallyUpOrDown;
+ [self.contentView addSubview:icon];
+ [self addLine:@"METALLITY" y:211 font:[NSFont systemFontOfSize:31 weight:NSFontWeightHeavy] color:NSColor.labelColor];
+ [self addLine:communityRelease() y:188 font:[NSFont monospacedSystemFontOfSize:13 weight:NSFontWeightMedium] color:NSColor.secondaryLabelColor];
+ [self addLine:@"Compose live terminal visuals and send them to OBS." y:150 font:[NSFont systemFontOfSize:13] color:NSColor.labelColor];
+ [self addLine:@"BUILT WITH" y:111 font:[NSFont systemFontOfSize:11 weight:NSFontWeightSemibold] color:NSColor.secondaryLabelColor];
+ [self addLinks:@[
+  @[@"Objective-C",@"https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/ProgrammingWithObjectiveC/Introduction/Introduction.html"],
+  @[@"Syphon",@"https://syphon.github.io/"],
+  @[@"Metal",@"https://developer.apple.com/metal/"]] y:83];
+ NSBox *rule=[[NSBox alloc]initWithFrame:NSMakeRect(36,57,368,1)];
+ rule.boxType=NSBoxSeparator;
+ [self.contentView addSubview:rule];
+ [self addLinks:@[
+  @[@"GNU GPL v3",@"https://www.gnu.org/licenses/gpl-3.0.html"],
+  @[@"Issues? Hit me",@"https://github.com/ANSIAbuseHotline/metallity/issues"]] y:21];
+ [self center];
+ return self;
+}
+@end
+
 @interface Host:NSObject<NSApplicationDelegate,MTKViewDelegate,NSWindowDelegate> { NSWindow *window; MTKView *view; id<MTLDevice> gpu; id<MTLCommandQueue> queue; id<MTLRenderPipelineState> pipe; id<MTLTexture> atlas; NSMutableDictionary *glyphs; CTFontRef font; NSArray<Term*> *terms; NSString *settingsAppletID; int cols,rows,split,left,right; NSRect rects[MaxPanes]; NSMenu *appletsMenu; NSMenuItem *appletsMenuItem; NSDictionary *pendingConfiguration, *activeConfiguration; NSArray *pendingItems; AppletHelp *parameterHelp; NSMutableSet<NSString *> *closedAppletIDs; NSTimer *cycle,*art,*pump; BOOL scenic,randomize,jitter,carnivalMode,stress; double interval,variation,duration,started,lastLog; NSUInteger turn; id keyMonitor; int nextGlyph; NSArray *selected; double resolution; id mouseMonitor; NSInteger mousePane; NSString *stockHelper; dispatch_semaphore_t gpuSlots; BOOL returningToMenu, fullScreenTransition; NSInteger performance; BOOL smooth; BOOL editing, applyRequested, sessionScenic; NSTimer *settingsDrawTimer,*syphonFrameTimer;
+ MetallityAboutPanel *aboutPanel;
  id<TermhostSyphonPublisher> syphonServer;
  id<MTLTexture> syphonTexture,publishedSyphonFrame;
  CGSize syphonFrameSize;
@@ -262,7 +345,7 @@ static NSDictionary *loadSavedConfiguration(void) {
  NSDictionary *configuration=configurationFromData([NSData dataWithContentsOfFile:configPath()]);
  if(configuration)return configuration;
  configuration=configurationFromData([NSData dataWithContentsOfFile:previousConfigPath()]);
- if(configuration)NSLog(@"Restoring previous Termhost settings from %@",previousConfigPath());
+ if(configuration)NSLog(@"Restoring previous Metallity settings from %@",previousConfigPath());
  return configuration;
 }
 
@@ -1104,9 +1187,17 @@ static NSArray<NSDictionary *> *timelineOptions(NSDictionary *item) {
  return item[@"_timelineOptions"]?:buildTimelineOptions(item);
 }
 
+// The destination marker determines whether the incoming segment ramps or holds.
+static double markerSample(double t,double start,double a,double end,double b,int keyframe){
+ if(t>=end)return b;
+ if(!keyframe||t<=start)return a;
+ return a+(b-a)*((t-start)/(end-start));
+}
+
 @interface AppletTimelineState : NSObject
 @property(nonatomic,strong) NSMutableArray<NSDictionary *> *keys;
 @property(nonatomic,strong) NSMutableDictionary<NSString *,NSNumber *> *draft;
+@property(nonatomic,copy) NSDictionary<NSString *,NSNumber *> *origin;
 @property(nonatomic,strong) NSMutableData *output;
 @property(nonatomic) NSUInteger writeOffset, generation, nextKey;
 @property(nonatomic) double head, started, nextDisplay;
@@ -1128,7 +1219,7 @@ static NSArray<NSDictionary *> *timelineOptions(NSDictionary *item) {
 @property(nonatomic) double head;
 @property(nonatomic,strong) NSArray<NSDictionary *> *keys;
 @property(nonatomic,copy) NSString *parameter;
-@property(nonatomic,copy) void (^seek)(double);
+@property(nonatomic,copy) void (^seek)(double,NSString *);
 @end
 
 @implementation AppletTimelineTrack
@@ -1159,7 +1250,19 @@ static NSArray<NSDictionary *> *timelineOptions(NSDictionary *item) {
 -(void)seekWithEvent:(NSEvent *)event {
  NSPoint point=[self convertPoint:event.locationInWindow fromView:nil];
  double seconds=TimelineLength*MAX(0,MIN(1,(point.x-11)/MAX(1,NSWidth(self.bounds)-22)));
- if(self.seek)self.seek(round(seconds*10)/10);
+ // Click within the diamond, including markers in the secondary lane.
+ if(event.type==NSEventTypeLeftMouseDown){
+  CGFloat best=6;
+  NSDictionary *hit=nil;
+  for(NSDictionary *key in self.keys){
+   CGFloat x=11+MAX(1,NSWidth(self.bounds)-22)*[key[@"time"] doubleValue]/TimelineLength;
+   CGFloat y=NSMidY(self.bounds)+2+([key[@"parameter"] isEqual:self.parameter]?0:-9);
+   CGFloat d=hypot(point.x-x,point.y-y);
+   if(d<best){hit=key;best=d;}
+  }
+  if(hit&&self.seek){self.seek([hit[@"time"] doubleValue],hit[@"parameter"]);return;}
+ }
+ if(self.seek)self.seek(round(seconds*10)/10,nil);
 }
 -(void)mouseDown:(NSEvent *)event { [self seekWithEvent:event]; }
 -(void)mouseDragged:(NSEvent *)event { [self seekWithEvent:event]; }
@@ -1200,14 +1303,14 @@ static NSArray<NSDictionary *> *timelineOptions(NSDictionary *item) {
   _readout.action=@selector(timelineReadoutChanged:);
   [_readout.widthAnchor constraintEqualToConstant:74].active=YES;
   _key=[NSButton buttonWithTitle:@"◆" target:nil action:NULL];
-  _key.toolTip=@"Start changing this value at the keyframe";
-  [_key setAccessibilityLabel:@"Insert cue keyframe"];
+  _key.toolTip=@"Trigger Parameter Change";
+  [_key setAccessibilityLabel:@"Trigger Parameter Change"];
   _arrival=[NSButton buttonWithTitle:@"◇" target:nil action:NULL];
-  _arrival.toolTip=@"Reach this value at the keyframe";
-  [_arrival setAccessibilityLabel:@"Insert arrival keyframe"];
+  _arrival.toolTip=@"Set Keyframe";
+  [_arrival setAccessibilityLabel:@"Set Keyframe"];
   _remove=[NSButton buttonWithTitle:@"−" target:nil action:NULL];
-  _remove.toolTip=@"Remove this parameter’s keyframe at the playhead";
-  [_remove setAccessibilityLabel:@"Remove keyframe"];
+  _remove.toolTip=@"Delete Marker";
+  [_remove setAccessibilityLabel:@"Delete Marker"];
   _close=[NSButton buttonWithTitle:@"×" target:nil action:NULL];
   [_close setAccessibilityLabel:@"Close timeline"];
   _time=[NSTextField labelWithString:@"0.0 s"];
@@ -1643,7 +1746,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
   }
  }
  deck=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,820,650) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
- deck.title=@"Termhost — Control Deck";
+ deck.title=@"Metallity — Control Deck";
  deck.appearance=[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
  deck.releasedWhenClosed=NO;
  if(editing&&(window.styleMask&NSWindowStyleMaskFullScreen))
@@ -1651,10 +1754,12 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  [deck center];
  while(YES){
  [self loadParameters:catalog window:deck.isVisible?deck:(window?:deck)];
- NSView *root=[[NSView alloc]initWithFrame:NSMakeRect(0,0,820,650)];NSTextField *heading=[NSTextField labelWithString:@"TERMHOST"];heading.font=[NSFont systemFontOfSize:32 weight:NSFontWeightHeavy];heading.frame=NSMakeRect(26,584,500,44);[root addSubview:heading];NSTextField *sub=[NSTextField labelWithString:@"CONTROL DECK   /   RC2.10.4"];sub.font=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightMedium];sub.textColor=NSColor.secondaryLabelColor;sub.frame=NSMakeRect(28,563,500,20);[root addSubview:sub];
+ NSView *root=[[NSView alloc]initWithFrame:NSMakeRect(0,0,820,650)];NSTextField *heading=[NSTextField labelWithString:@"METALLITY"];heading.font=[NSFont systemFontOfSize:32 weight:NSFontWeightHeavy];heading.frame=NSMakeRect(26,584,500,44);[root addSubview:heading];NSTextField *sub=[NSTextField labelWithString:[@"CONTROL DECK   /   " stringByAppendingString:communityRelease()]];sub.font=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightMedium];sub.textColor=NSColor.secondaryLabelColor;sub.frame=NSMakeRect(28,563,500,20);[root addSubview:sub];
  NSTabView *tabs=[[NSTabView alloc]initWithFrame:NSMakeRect(20,76,780,425)];tabs.tabViewType=NSNoTabsNoBorder;[root addSubview:tabs];NSStackView *stack=nil;NSMutableArray *options=[NSMutableArray new],*formDefaults=[NSMutableArray new];DeckActions *actions=[DeckActions new];
  for(NSDictionary *item in catalog){stack=deckStack();ToyOptions *o=[ToyOptions new];[options addObject:o];NSString *n=[item[@"path"] lastPathComponent];NSString *title=n;o.enabled=check(title,[item[@"enabled"] boolValue]);o.args=field(flagText(item));[stack addArrangedSubview:o.enabled];o.binary=item[@"path"];
- o.binaryName=[NSTextField labelWithString:n];
+ NSString *toyVersion=[parameterHelp versionForPath:item[@"path"]];
+ NSString *binaryLabel=toyVersion.length?[NSString stringWithFormat:@"%@   ·   Version %@",n,toyVersion]:n;
+ o.binaryName=[NSTextField labelWithString:binaryLabel];
  NSButton *choose=[NSButton buttonWithTitle:@"Choose…" target:o action:@selector(chooseBinary:)];
  NSStackView *binaryRow=[NSStackView stackViewWithViews:@[o.binaryName,choose]];
  binaryRow.orientation=NSUserInterfaceLayoutOrientationHorizontal;
@@ -1924,18 +2029,25 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  return item;
 }
 
+-(void)showAbout:(id)sender {
+ if(!aboutPanel)aboutPanel=[MetallityAboutPanel new];
+ [aboutPanel makeKeyAndOrderFront:nil];
+}
+
 -(void)installMenu {
  NSMenu *bar=[NSMenu new];
  NSMenuItem *app=[NSMenuItem new];
  [bar addItem:app];
- NSMenu *menu=[[NSMenu alloc]initWithTitle:@"Termhost"];
+ NSMenu *menu=[[NSMenu alloc]initWithTitle:@"Metallity"];
  app.submenu=menu;
+ [menu addItem:[self menuItem:@"About Metallity" action:@selector(showAbout:) key:@""]];
+ [menu addItem:NSMenuItem.separatorItem];
  [menu addItem:[self menuItem:@"Settings…" action:@selector(openSettings:) key:@","]];
  [menu addItem:[self menuItem:@"Return to Control Deck" action:@selector(showControlDeck:) key:@""]];
  [menu addItem:[self menuItem:@"Restart All Applets" action:@selector(restartAll:) key:@"r"]];
  [menu addItem:[self menuItem:@"Rearrange Panes" action:@selector(rearrange:) key:@""]];
  [menu addItem:NSMenuItem.separatorItem];
- [menu addItem:[self menuItem:@"Quit Termhost" action:@selector(quitApp:) key:@"q"]];
+ [menu addItem:[self menuItem:@"Quit Metallity" action:@selector(quitApp:) key:@"q"]];
 
  NSMenuItem *viewMenuItem=[NSMenuItem new];
  NSMenu *viewMenu=[[NSMenu alloc]initWithTitle:@"View"];
@@ -1950,7 +2062,13 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  appletsMenu=[[NSMenu alloc]initWithTitle:@"Applets"];
  appletsMenuItem.submenu=appletsMenu;
  appletsMenuItem.hidden=YES;
+ NSMenu *help=[[NSMenu alloc]initWithTitle:@"Help"];
+ NSMenuItem *helpItem=[NSMenuItem new];
+ [bar addItem:helpItem];
+ helpItem.submenu=help;
+ [help addItem:[self menuItem:@"About Metallity" action:@selector(showAbout:) key:@""]];
  NSApp.mainMenu=bar;
+ NSApp.helpMenu=help;
 }
 
 -(AppletTimelineState *)timelineState {
@@ -1992,20 +2110,44 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
     [self timelineKeyIndex:option[@"name"] at:state.head state:state]!=NSNotFound;
 }
 
+// Only explicit edits write markers. Seeking and playback are read-only.
+-(void)editMarker:(NSNumber *)value parameter:(NSString *)name state:(AppletTimelineState *)state {
+ NSUInteger i=[self timelineKeyIndex:name at:state.head state:state];
+ if(i==NSNotFound)return;
+ NSMutableDictionary *marker=[state.keys[i] mutableCopy];
+ marker[@"value"]=value;
+ state.keys[i]=[marker copy];
+}
+
 -(void)syncTimelineValue {
  AppletTimelineState *state=[self timelineState];
  NSDictionary *option=[self timelineParameter];
  NSString *parameter=option[@"name"];
  if(!state||!parameter)return;
- NSNumber *value=state.draft[parameter]?:option[@"default"];
+ double start=0,value=[(state.origin[parameter]?:option[@"default"]) doubleValue];
+ BOOL marked=NO;
  for(NSDictionary *key in state.keys){
-  if([key[@"time"] doubleValue]>state.head)break;
-  if([key[@"parameter"] isEqual:parameter])value=key[@"value"];
+  if(![key[@"parameter"] isEqual:parameter])continue;
+  marked=YES;
+  double end=[key[@"time"] doubleValue];
+  value=markerSample(state.head,start,value,end,[key[@"value"] doubleValue],[key[@"arrival"] boolValue]);
+  if(end>=state.head)break;
+  start=end;
  }
+ if(!marked)value=[(state.draft[parameter]?:option[@"default"]) doubleValue];
+ value=appletSliderValue(option,value);
  timelineView.value.minValue=[option[@"minimum"] doubleValue];
  timelineView.value.maxValue=[option[@"maximum"] doubleValue];
- timelineView.value.doubleValue=appletSliderValue(option,value.doubleValue);
- timelineView.readout.stringValue=appletSliderString(option,timelineView.value.doubleValue);
+ timelineView.value.doubleValue=value;
+ timelineView.readout.stringValue=appletSliderString(option,value);
+ if(marked){
+  if(!timelineTerm.liveValues)timelineTerm.liveValues=[NSMutableDictionary new];
+  timelineTerm.liveValues[parameter]=@(value);
+  if(liveTerm==timelineTerm&&[liveControl.option[@"name"] isEqual:parameter])
+   liveControl.fixed.value=value;
+  if(!state.playing&&timelineTerm->fd>=0&&state.output.length<8192)
+   [self queueTimelineValue:@(value) parameter:parameter state:state];
+ }
  [self refreshTimeline];
 }
 
@@ -2030,6 +2172,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
   }
   for(NSString *name in state.draft.allKeys)
    if(term.liveValues[name])state.draft[name]=term.liveValues[name];
+  state.origin=[state.draft copy];
   [timelines setObject:state forKey:term];
  }
  state.generation=term->generation;
@@ -2073,10 +2216,16 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  timelineView.close.target=self;
  timelineView.close.action=@selector(closeTimeline:);
  __weak Host *weakHost=self;
- timelineView.track.seek=^(double seconds){
+ timelineView.track.seek=^(double seconds,NSString *lane){
   Host *host=weakHost;
   AppletTimelineState *timeline=[host timelineState];
   if(!timeline||timeline.playing)return;
+  if(![host->window makeFirstResponder:nil])return;
+  if(lane){
+   NSPopUpButton *menu=host->timelineView.parameter;
+   for(NSMenuItem *item in menu.itemArray)
+    if([item.representedObject[@"name"] isEqual:lane]){[menu selectItem:item];break;}
+  }
   timeline.head=seconds;
   [host syncTimelineValue];
  };
@@ -2251,6 +2400,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  NSNumber *value=@(appletSliderValue(option,sender.doubleValue));
  sender.doubleValue=value.doubleValue;
  timelineView.readout.stringValue=appletSliderString(option,value.doubleValue);
+ [self editMarker:value parameter:parameter state:state];
  state.draft[parameter]=value;
  if(!timelineTerm.liveValues)timelineTerm.liveValues=[NSMutableDictionary new];
  timelineTerm.liveValues[parameter]=value;
@@ -2286,7 +2436,11 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  AppletTimelineState *state=[self timelineState];
  if(!state||state.playing)return;
  NSUInteger index=[self timelineKeyIndex:[self timelineParameter][@"name"] at:state.head state:state];
- if(index!=NSNotFound)[state.keys removeObjectAtIndex:index];
+ if(index!=NSNotFound){
+  NSString *name=state.keys[index][@"parameter"];
+  state.draft[name]=state.keys[index][@"value"];
+  [state.keys removeObjectAtIndex:index];
+ }
  [self syncTimelineValue];
 }
 
@@ -2306,11 +2460,14 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
   NSMutableSet *seen=[NSMutableSet new];
   for(NSDictionary *key in state.keys){
    NSString *parameter=key[@"parameter"];
+   NSNumber *origin=state.origin[parameter];
+   if(![seen containsObject:parameter]&&origin&&[key[@"time"] doubleValue]>0)
+    [self queueTimelineValue:origin parameter:parameter state:state];
    if([key[@"arrival"] boolValue]){
     state.hasArrivals=YES;
     double time=[key[@"time"] doubleValue];
     if(time>0&&![seen containsObject:parameter])
-     [self queueArrival:key from:@"current" duration:time state:state];
+     [self queueArrival:key from:(origin.stringValue?:@"current") duration:time state:state];
    }
    [seen addObject:parameter];
   }
@@ -2360,7 +2517,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  }
  if(state.playing&&term==timelineTerm&&now>=state.nextDisplay){
   state.nextDisplay=now+1.0/30.0;
-  [self refreshTimeline];
+  [self syncTimelineValue];
  }
 }
 
@@ -2395,18 +2552,40 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
 
 -(void)updateLiveAvailability {
  Term *term=liveTerm;
- BOOL enabled=term&&term->fd>=0&&![timelines objectForKey:term].playing;
+ NSUInteger index=[terms indexOfObjectIdenticalTo:term];
+ BOOL enabled=term&&index<selected.count&&(!timelineOptions(selected[index]).count||
+               (term->fd>=0&&![timelines objectForKey:term].playing));
  liveControl.fixed.slider.enabled=enabled&&liveControl.fixed.slider.minValue<liveControl.fixed.slider.maxValue;
  liveControl.fixed.field.enabled=enabled;
  liveControl.checkbox.enabled=enabled;
  liveControl.choiceMenu.enabled=enabled;
 }
 
+-(void)openSelectedPaneSettings:(id)sender {
+ if(!liveTerm)return;
+ NSMenuItem *item=[NSMenuItem new];
+ item.representedObject=liveTerm;
+ [self openPaneSettings:item];
+}
+
+-(void)applyPaneOption:(NSButton *)sender {
+ Term *term=liveTerm;
+ if(!term||editing||![sender isDescendantOf:liveEditor])return;
+ NSUInteger i=[terms indexOfObjectIdenticalTo:term];
+ if(i>=selected.count||timelineOptions(selected[i]).count||!liveControl)return;
+ if(![window makeFirstResponder:nil])return;
+ id value=[liveControl readValue];
+ if(!value)return;
+ if(!term.sessionValues)term.sessionValues=[NSMutableDictionary new];
+ term.sessionValues[liveControl.option[@"name"]]=value;
+ [self launch:i];
+}
+
 -(void)sendLiveControl:(id)sender {
  Term *term=liveTerm;
  if(!term||term->fd<0||!liveControl)return;
  NSUInteger i=[terms indexOfObjectIdenticalTo:term];
- if(i>=terms.count)return;
+ if(i>=terms.count||!timelineOptions(selected[i]).count)return;
  AppletTimelineState *state=[self ensureTimelineForIndex:i];
  if(state.playing||state.output.length>8192){NSBeep();[self showLiveParameter:nil];return;}
  NSString *name=liveControl.option[@"name"];
@@ -2424,6 +2603,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  if(liveControl.fixed){
   state.draft[name]=value;
   if(term==timelineTerm&&[[self timelineParameter][@"name"] isEqual:name]){
+   [self editMarker:value parameter:name state:state];
    timelineView.value.doubleValue=[value doubleValue];
    timelineView.readout.stringValue=token;
   }
@@ -2436,7 +2616,12 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  liveControl=nil;
  Term *term=liveTerm;
  NSDictionary *option=liveParameter.selectedItem.representedObject;
- if(!term||!option)return;
+ NSUInteger index=[terms indexOfObjectIdenticalTo:term];
+ if(!term||index>=selected.count)return;
+ BOOL realtime=timelineOptions(selected[index]).count>0;
+ if(!option){
+  liveEditor=[NSButton buttonWithTitle:@"Open Settings…" target:self action:@selector(openSelectedPaneSettings:)];
+ }else{
  NSString *name=option[@"name"];
  id value=term.liveValues[name];
  if(!value){
@@ -2449,7 +2634,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  liveControl=[[ParameterControl alloc]initWithOption:option item:item];
  if(liveControl.fixed){
   __weak Host *weak=self;
-  liveControl.fixed.change=^{[weak sendLiveControl:nil];};
+  if(realtime)liveControl.fixed.change=^{[weak sendLiveControl:nil];};
   if(liveControl.fixed.slider.hidden)liveEditor=liveControl.fixed.field;
   else {
    NSStackView *row=[NSStackView stackViewWithViews:@[liveControl.fixed.slider,liveControl.fixed.field]];
@@ -2459,9 +2644,18 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
   }
  }else{
   NSControl *control=liveControl.checkbox?: (NSControl *)liveControl.choiceMenu;
-  control.target=self;
-  control.action=@selector(sendLiveControl:);
+  if(realtime){control.target=self;control.action=@selector(sendLiveControl:);}
   liveEditor=control;
+ }
+ if(!realtime){
+  NSButton *apply=[NSButton buttonWithTitle:@"Apply & Restart" target:self action:@selector(applyPaneOption:)];
+  apply.toolTip=@"Restart only this pane with the selected setting.";
+  if(liveControl.choiceMenu)[liveControl.choiceMenu.widthAnchor constraintLessThanOrEqualToConstant:205].active=YES;
+  NSStackView *group=[NSStackView stackViewWithViews:@[liveEditor,apply]];
+  group.orientation=NSUserInterfaceLayoutOrientationHorizontal;
+  group.alignment=NSLayoutAttributeCenterY;
+  liveEditor=group;
+ }
  }
  liveEditor.translatesAutoresizingMaskIntoConstraints=NO;
  [liveBar addSubview:liveEditor];
@@ -2470,7 +2664,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  [self layoutLiveBar];
  [liveEditor.centerYAnchor constraintEqualToAnchor:liveBar.bottomAnchor constant:-20].active=YES;
  [self updateLiveAvailability];
- if(liveControl.choiceMenu)[liveEditor.widthAnchor constraintEqualToConstant:250].active=YES;
+ if(realtime&&liveControl.choiceMenu)[liveEditor.widthAnchor constraintEqualToConstant:250].active=YES;
 }
 
 -(void)chooseLiveApplet:(id)sender {
@@ -2490,13 +2684,14 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
   liveParameter.lastItem.representedObject=option;
   if([option[@"name"] isEqual:previous])[liveParameter selectItem:liveParameter.lastItem];
  }
+ [liveParameter addItemWithTitle:@"Pane settings…"];
  [self showLiveParameter:nil];
 }
 
 -(void)layoutLiveBar {
  if(!window||!liveBar)return;
  NSRect bounds=window.contentView.bounds;
- BOOL narrow=NSWidth(bounds)<850;
+ BOOL narrow=NSWidth(bounds)<1000;
  CGFloat height=liveBar.hidden?0:(narrow?78:40);
  CGFloat timelineHeight=timelineView?TimelineHeight:0;
  paneBar.frame=NSMakeRect(0,timelineHeight,NSWidth(bounds),34);
@@ -2538,12 +2733,11 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
   liveParameter.action=@selector(showLiveParameter:);
   [liveBar addSubview:liveApplet];
   [liveBar addSubview:liveParameter];
-  [liveApplet setAccessibilityLabel:@"Live applet"];
-  [liveParameter setAccessibilityLabel:@"Live parameter"];
+  [liveApplet setAccessibilityLabel:@"Applet pane"];
+  [liveParameter setAccessibilityLabel:@"Applet parameter"];
  }
  [liveApplet removeAllItems];
  for(NSUInteger i=0;i<terms.count;i++){
-  if(!timelineOptions(selected[i]).count)continue;
   [liveApplet addItemWithTitle:[self paneTitle:i]];
   liveApplet.lastItem.representedObject=terms[i];
   if(terms[i]==liveTerm)[liveApplet selectItem:liveApplet.lastItem];
@@ -2597,7 +2791,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
 
 -(BOOL)validateMenuItem:(NSMenuItem *)item {
  SEL action=item.action;
- if(action==@selector(quitApp:))return YES;
+ if(action==@selector(quitApp:)||action==@selector(showAbout:))return YES;
  if(!window||editing||returningToMenu)return NO;
  if(action==@selector(toggleSessionFullScreen:)){
   item.title=(window.styleMask&NSWindowStyleMaskFullScreen)?@"Exit Full Screen":@"Enter Full Screen";
@@ -2824,12 +3018,12 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
     [publisher instancesRespondToSelector:@selector(hasClients)]&&
     [publisher instancesRespondToSelector:@selector(stop)]){
   id<TermhostSyphonPublisher> allocation=[publisher alloc];
-  syphonServer=[allocation initWithName:@"Termhost Render" device:gpu options:nil];
+  syphonServer=[allocation initWithName:@"Metallity Render" device:gpu options:nil];
  }
  if(!syphonServer){
   NSAlert *alert=[NSAlert new];
   alert.messageText=@"Could not start Syphon output";
-  alert.informativeText=error.localizedDescription?:@"Open Termhost Syphon.app built with a Metal-capable Syphon.framework.";
+  alert.informativeText=error.localizedDescription?:@"Open Metallity.app built with a Metal-capable Syphon.framework.";
   [alert runModal];
   return NO;
  }
@@ -2841,7 +3035,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  if(!syphonServer)return;
  if(!syphonActivity)
   syphonActivity=[NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep
-                                                             reason:@"Publishing live Termhost frames"];
+                                                             reason:@"Publishing live Metallity frames"];
  view.paused=YES;
  view.enableSetNeedsDisplay=NO;
  [self rememberSyphonFrameSize];
@@ -2870,7 +3064,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
  [NSRunLoop.mainRunLoop addTimer:pump forMode:NSModalPanelRunLoopMode];
  [self startSyphonFrames];
 }
--(void)applicationDidFinishLaunching:(NSNotification*)note {[self installMenu];if(![self configure]){[NSApp terminate:nil];return;}mousePane=-1;closedAppletIDs=[NSMutableSet new];lastLog=0;turn=0;stress=stressMode;duration=runDuration;started=nowSeconds();if(!gpu)gpu=MTLCreateSystemDefaultDevice();if(!gpu){NSLog(@"Metal unavailable");[NSApp terminate:nil];return;}if(![self startSyphonServer]){[NSApp terminate:nil];return;}queue=[gpu newCommandQueue];window=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,1200,760) styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable|NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];window.title=@"TERMHOST / Metal";window.collectionBehavior|=NSWindowCollectionBehaviorFullScreenPrimary;fullScreenTransition=NO;window.minSize=NSMakeSize(480,320);window.delegate=self;window.releasedWhenClosed=NO;view=[[MTKView alloc]initWithFrame:window.contentView.bounds device:gpu];view.delegate=self;view.framebufferOnly=!syphonServer;view.paused=syphonServer!=nil;view.preferredFramesPerSecond=performance==2?120:performance==1?60:30;view.clearColor=MTLClearColorMake(0,0,0,1);NSView *root=[[NSView alloc]initWithFrame:view.frame];root.wantsLayer=YES;root.layer.backgroundColor=NSColor.windowBackgroundColor.CGColor;window.contentView=root;view.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;[root addSubview:view];reactSocket=-1;[self installPaneBar:root];[self setSessionCornersRounded:YES];pipe=[self rendererPipeline];if(!pipe){[NSApp terminate:nil];return;}MTLTextureDescriptor *td=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR8Unorm width:2048 height:2048 mipmapped:NO];td.storageMode=MTLStorageModeShared;td.usage=MTLTextureUsageShaderRead;atlas=[gpu newTextureWithDescriptor:td];uint8_t white[32*32];memset(white,255,sizeof white);[atlas replaceRegion:MTLRegionMake2D(0,0,32,32) mipmapLevel:0 withBytes:white bytesPerRow:32];nextGlyph=1;glyphs=[NSMutableDictionary new];font=CTFontCreateWithName(CFSTR("Menlo"),22,NULL);NSMutableArray *tt=[NSMutableArray new];for(NSDictionary *item in selected)[tt addObject:[[Term alloc]initWithName:[item[@"path"] lastPathComponent]]];terms=tt;sessionScenic=scenic;[self refreshAppletsMenu];[window center];[window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
+-(void)applicationDidFinishLaunching:(NSNotification*)note {[self installMenu];if(![self configure]){[NSApp terminate:nil];return;}mousePane=-1;closedAppletIDs=[NSMutableSet new];lastLog=0;turn=0;stress=stressMode;duration=runDuration;started=nowSeconds();if(!gpu)gpu=MTLCreateSystemDefaultDevice();if(!gpu){NSLog(@"Metal unavailable");[NSApp terminate:nil];return;}if(![self startSyphonServer]){[NSApp terminate:nil];return;}queue=[gpu newCommandQueue];window=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,1200,760) styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable|NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];window.title=@"METALLITY / Metal";window.collectionBehavior|=NSWindowCollectionBehaviorFullScreenPrimary;fullScreenTransition=NO;window.minSize=NSMakeSize(480,320);window.delegate=self;window.releasedWhenClosed=NO;view=[[MTKView alloc]initWithFrame:window.contentView.bounds device:gpu];view.delegate=self;view.framebufferOnly=!syphonServer;view.paused=syphonServer!=nil;view.preferredFramesPerSecond=performance==2?120:performance==1?60:30;view.clearColor=MTLClearColorMake(0,0,0,1);NSView *root=[[NSView alloc]initWithFrame:view.frame];root.wantsLayer=YES;root.layer.backgroundColor=NSColor.windowBackgroundColor.CGColor;window.contentView=root;view.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;[root addSubview:view];reactSocket=-1;[self installPaneBar:root];[self setSessionCornersRounded:YES];pipe=[self rendererPipeline];if(!pipe){[NSApp terminate:nil];return;}MTLTextureDescriptor *td=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR8Unorm width:2048 height:2048 mipmapped:NO];td.storageMode=MTLStorageModeShared;td.usage=MTLTextureUsageShaderRead;atlas=[gpu newTextureWithDescriptor:td];uint8_t white[32*32];memset(white,255,sizeof white);[atlas replaceRegion:MTLRegionMake2D(0,0,32,32) mipmapLevel:0 withBytes:white bytesPerRow:32];nextGlyph=1;glyphs=[NSMutableDictionary new];font=CTFontCreateWithName(CFSTR("Menlo"),22,NULL);NSMutableArray *tt=[NSMutableArray new];for(NSDictionary *item in selected)[tt addObject:[[Term alloc]initWithName:[item[@"path"] lastPathComponent]]];terms=tt;sessionScenic=scenic;[self refreshAppletsMenu];[window center];[window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];
  int savedSplit=[activeConfiguration[@"split"] intValue],savedLeft=[activeConfiguration[@"left"] intValue];
  if(randomize&&savedSplit>=25&&savedSplit<=80&&savedLeft>=25&&savedLeft<=80){
   split=savedSplit;left=savedLeft;
@@ -3076,7 +3270,7 @@ static NSPopUpButton *outputMenu(NSStackView *stack,NSString *label,NSArray *nam
   descriptor.storageMode=MTLStorageModePrivate;
   descriptor.usage=MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead;
   syphonTexture=[gpu newTextureWithDescriptor:descriptor];
-  syphonTexture.label=@"Termhost Syphon frame";
+  syphonTexture.label=@"Metallity Syphon frame";
  }
  return syphonTexture;
 }
